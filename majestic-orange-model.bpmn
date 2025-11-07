@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:uipath="http://uipath.org/schema/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="UiPath (https://bpmn.uipath.com)" exporterVersion="c72b0ff5">
+  <bpmn:process id="InvoiceValidationProcess" name="Invoice Validation Process" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1" name="Manual Start">
+      <bpmn:extensionElements>
+        <uipath:entryPointId value="2b9f7865-ac3d-4e83-a512-fd9f93ed8ea2" />
+      </bpmn:extensionElements>
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_RetrieveData" name="Retrieve data for next PO and Invoice">
+      <bpmn:documentation>ROBOT: Retrieve Invoice &amp; PO and output tables as JSON</bpmn:documentation>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Matching" name="Perform 2-way matching">
+      <bpmn:documentation>AGENT: compare tabular data and return discrepancies</bpmn:documentation>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_ComparisonResult" name="Comparison result">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_Match</bpmn:outgoing>
+      <bpmn:outgoing>Flow_FailedMatch</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ManualValidation" name="Manual Validation">
+      <bpmn:documentation>Human in the loop: Validation Task for review. Decision: Approve or Reject</bpmn:documentation>
+      <bpmn:incoming>Flow_FailedMatch</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_ValidationDecision" name="Validation Decision">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Reject</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_SendRejectionEmail" name="Send rejection Email to Supplier">
+      <bpmn:documentation>Integration Service (GMail): Send Email Message</bpmn:documentation>
+      <bpmn:incoming>Flow_Reject</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_UpdateFinancialSystems" name="Update Financial Systems">
+      <bpmn:documentation>Data Service: add transaction record</bpmn:documentation>
+      <bpmn:incoming>Flow_Match</bpmn:incoming>
+      <bpmn:incoming>Flow_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_1" name="Finish">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_RetrieveData" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_RetrieveData" targetRef="Task_Matching" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Matching" targetRef="Gateway_ComparisonResult" />
+    <bpmn:sequenceFlow id="Flow_Match" name="Match" sourceRef="Gateway_ComparisonResult" targetRef="Task_UpdateFinancialSystems">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=${comparisonResult == 'match'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_FailedMatch" name="Failed Match" sourceRef="Gateway_ComparisonResult" targetRef="Task_ManualValidation">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=${comparisonResult == 'failed'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_ManualValidation" targetRef="Gateway_ValidationDecision" />
+    <bpmn:sequenceFlow id="Flow_Approve" name="Approve" sourceRef="Gateway_ValidationDecision" targetRef="Task_UpdateFinancialSystems">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=${validationDecision == 'approve'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Reject" name="Reject" sourceRef="Gateway_ValidationDecision" targetRef="Task_SendRejectionEmail">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=${validationDecision == 'reject'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_SendRejectionEmail" targetRef="EndEvent_1" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_UpdateFinancialSystems" targetRef="EndEvent_1" />
+    <bpmn:association id="edge_Task_SendRejectionEmail-Text_gX3Rv2" sourceRef="Task_SendRejectionEmail" targetRef="Text_gX3Rv2" />
+    <bpmn:association id="edge_Task_UpdateFinancialSystems-Text_b9dDKo" sourceRef="Task_UpdateFinancialSystems" targetRef="Text_b9dDKo" />
+    <bpmn:association id="edge_2e1qUC" sourceRef="Task_Matching" targetRef="Text_hLXoBL" />
+    <bpmn:association id="edge_dMwABs" sourceRef="Task_RetrieveData" targetRef="Text_UMiR6N" />
+    <bpmn:association id="edge_KzxDDe" sourceRef="Task_ManualValidation" targetRef="Text_y410Aa" />
+    <bpmn:textAnnotation id="Text_hLXoBL">
+      <bpmn:text>AGENT: compare tabular data and return discrepancies</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Text_y410Aa">
+      <bpmn:text>Human in the loop: Validation Task  for review. Decision: Approve or Reject</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Text_gX3Rv2">
+      <bpmn:text>Integration Service (Gmail): Send Email Message</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Text_b9dDKo">
+      <bpmn:text>DATA Service: add transaction record</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Text_UMiR6N">
+      <bpmn:text>ROBOT: Retrive Invoice&amp;PO and output table sa JSON</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="InvoiceValidationProcess">
+      <bpmndi:BPMNShape id="S_StartEvent_1" bpmnElement="StartEvent_1">
+        <dc:Bounds x="152" y="372" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="152" y="413" width="36" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Task_RetrieveData" bpmnElement="Task_RetrieveData">
+        <dc:Bounds x="240" y="350" width="100" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="240" y="435" width="100" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Task_Matching" bpmnElement="Task_Matching">
+        <dc:Bounds x="390" y="350" width="100" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="390" y="435" width="100" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Gateway_ComparisonResult" bpmnElement="Gateway_ComparisonResult">
+        <dc:Bounds x="545" y="365" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="545" y="420" width="50" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Task_ManualValidation" bpmnElement="Task_ManualValidation">
+        <dc:Bounds x="520" y="140" width="100" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="520" y="225" width="100" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Gateway_ValidationDecision" bpmnElement="Gateway_ValidationDecision">
+        <dc:Bounds x="685" y="155" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="685" y="210" width="50" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Task_SendRejectionEmail" bpmnElement="Task_SendRejectionEmail">
+        <dc:Bounds x="890" y="140" width="130" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="890" y="225" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Task_UpdateFinancialSystems" bpmnElement="Task_UpdateFinancialSystems">
+        <dc:Bounds x="760" y="350" width="120" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="760" y="435" width="120" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EndEvent_1" bpmnElement="EndEvent_1">
+        <dc:Bounds x="1052" y="372" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1052" y="413" width="36" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Text_hLXoBL" bpmnElement="Text_hLXoBL">
+        <dc:Bounds x="320.74717004476565" y="229.44609506499114" width="169" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="320.74717004476565" y="314.44609506499114" width="169" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Text_y410Aa" bpmnElement="Text_y410Aa">
+        <dc:Bounds x="401.04838753033795" y="-97.63936017474794" width="259" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="401.04838753033795" y="-12.639360174747935" width="259" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Text_gX3Rv2" bpmnElement="Text_gX3Rv2">
+        <dc:Bounds x="905" y="-8.040888484979241" width="100" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="905" y="76.95911151502077" width="100" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Text_b9dDKo" bpmnElement="Text_b9dDKo">
+        <dc:Bounds x="851.8885118602017" y="463.1151664095789" width="100" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="851.8885118602017" y="548.1151664095789" width="100" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Text_UMiR6N" bpmnElement="Text_UMiR6N">
+        <dc:Bounds x="250.79001465748524" y="468.5058617578729" width="169" height="80" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250.79001465748524" y="553.5058617578729" width="169" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_1" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="390" />
+        <di:waypoint x="240" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_2" bpmnElement="Flow_2">
+        <di:waypoint x="340" y="390" />
+        <di:waypoint x="390" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_3" bpmnElement="Flow_3">
+        <di:waypoint x="490" y="390" />
+        <di:waypoint x="545" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_Match" bpmnElement="Flow_Match">
+        <di:waypoint x="595" y="390" />
+        <di:waypoint x="760" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_FailedMatch" bpmnElement="Flow_FailedMatch">
+        <di:waypoint x="570" y="365" />
+        <di:waypoint x="570" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_4" bpmnElement="Flow_4">
+        <di:waypoint x="620" y="180" />
+        <di:waypoint x="685" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_Approve" bpmnElement="Flow_Approve">
+        <di:waypoint x="710" y="205" />
+        <di:waypoint x="710" y="390" />
+        <di:waypoint x="760" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_Reject" bpmnElement="Flow_Reject">
+        <di:waypoint x="735" y="180" />
+        <di:waypoint x="890" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_5" bpmnElement="Flow_5">
+        <di:waypoint x="1020" y="180" />
+        <di:waypoint x="1070" y="180" />
+        <di:waypoint x="1070" y="372" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_Flow_6" bpmnElement="Flow_6">
+        <di:waypoint x="880" y="390" />
+        <di:waypoint x="1052" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_edge_Task_SendRejectionEmail-Text_gX3Rv2" bpmnElement="edge_Task_SendRejectionEmail-Text_gX3Rv2">
+        <di:waypoint x="955" y="140" />
+        <di:waypoint x="955" y="71.95911151502077" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_edge_Task_UpdateFinancialSystems-Text_b9dDKo" bpmnElement="edge_Task_UpdateFinancialSystems-Text_b9dDKo">
+        <di:waypoint x="852" y="430" />
+        <di:waypoint x="879" y="463" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_edge_2e1qUC" bpmnElement="edge_2e1qUC">
+        <di:waypoint x="456.50619947038115" y="350" />
+        <di:waypoint x="433.36830971284195" y="309.44609506499114" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_edge_dMwABs" bpmnElement="edge_dMwABs">
+        <di:waypoint x="306" y="430" />
+        <di:waypoint x="321" y="469" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_edge_KzxDDe" bpmnElement="edge_KzxDDe">
+        <di:waypoint x="585.1571503077809" y="140" />
+        <di:waypoint x="545.6050872965525" y="-17.639360174747935" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
